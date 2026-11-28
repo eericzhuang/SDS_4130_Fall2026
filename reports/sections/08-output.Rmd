@@ -140,3 +140,14 @@ Final reduced WLS model:
 ```{r out-final-model, echo = TRUE}
 summary(fit_reweighted)
 ```
+
+## Conclusions and Interpretation (Section 3) {-}
+
+Category-specific effects in the final model:
+
+```{r out-effects, echo = TRUE}
+round(t(sapply(rows, function(r) sapply(cats, function(k) r[[2]] * combo(r[[1]], k)[1]))), 4)   # coefficients
+round(t(sapply(rows, function(r) sapply(cats, function(k) r[[2]] * combo(r[[1]], k)[2]))), 4)   # standard errors
+round(t(sapply(rows, function(r) r[[3]])), 1)   # average change in demand (units)
+gap_change   # average change in demand when price_gap increases by 10
+```

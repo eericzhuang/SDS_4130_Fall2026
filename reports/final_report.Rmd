@@ -61,6 +61,14 @@ set.seed(4130)
 
 \newpage
 
+# Appendix: Supplementary Figure {-}
+
+```{r supp-pairs, fig.cap = "Pairwise relationships between demand and the quantitative predictors (random sample of 2,000 rows)", fig.height = 4.5, out.width = "85%"}
+ggpairs(ida_sample, lower = list(continuous = wrap("points", alpha = 0.2, size = 0.5)))
+```
+
+\newpage
+
 ```{r child = here::here("reports", "sections", "08-output.Rmd")}
 ```
 

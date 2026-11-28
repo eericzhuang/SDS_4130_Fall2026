@@ -48,16 +48,14 @@ ggplot(dat, aes(x = category, y = demand, fill = category)) +
 
 The demand distributions are right-skewed in all five categories, with most observations below 200 units and long upper tails containing many high outlying values. Groceries has the highest mean and median demand (`r round(cat_stats$Mean[cat_stats$category == "Groceries"], 2)` and `r cat_stats$Median[cat_stats$category == "Groceries"]` units) and the highest variability (SD `r round(cat_stats$SD[cat_stats$category == "Groceries"], 2)`), followed by Clothing (mean `r round(cat_stats$Mean[cat_stats$category == "Clothing"], 2)`). Furniture has the lowest mean and median (`r round(cat_stats$Mean[cat_stats$category == "Furniture"], 2)` and `r cat_stats$Median[cat_stats$category == "Furniture"]`) and the least variability (SD `r round(cat_stats$SD[cat_stats$category == "Furniture"], 2)`). The categories are also unbalanced, with `r format(max(cat_stats$n), big.mark = ",")` observations for Groceries but only `r format(min(cat_stats$n), big.mark = ",")` for Electronics. These differences in both center and spread suggest that product category is an important predictor and motivate checking whether the error variance differs across categories.
 
-```{r ida-pairs, fig.cap = "Pairwise relationships (random sample of 2,000 rows)", fig.height = 4.5}
+```{r ida-pairs}
 set.seed(4130)
 ida_sample <- dat |>
   slice_sample(n = 2000) |>
   select(demand, price, discount, competitor_pricing, inventory_level)
 ida_cor <- cor(ida_sample)
-
-ggpairs(ida_sample, lower = list(continuous = wrap("points", alpha = 0.2, size = 0.5)))
 ```
 
-To explore the relationships between demand and the quantitative predictors, we construct a scatterplot matrix from a random sample of 2,000 observations. Demand has weak positive correlations with discount (`r round(ida_cor["demand", "discount"], 3)`) and inventory level (`r round(ida_cor["demand", "inventory_level"], 3)`) and weak negative correlations with price (`r round(ida_cor["demand", "price"], 3)`) and competitor pricing (`r round(ida_cor["demand", "competitor_pricing"], 3)`). Price and competitor pricing have a very strong positive correlation of `r round(ida_cor["price", "competitor_pricing"], 3)`, which indicates potential multicollinearity, while the remaining pairwise correlations are weak. Demand, price, competitor pricing and inventory level are right-skewed to varying degrees, and discount takes only a few discrete values.
+To explore the relationships between demand and the quantitative predictors, we construct a scatterplot matrix from a random sample of 2,000 observations (Figure \ref{fig:supp-pairs} in the appendix). Demand has weak positive correlations with discount (`r round(ida_cor["demand", "discount"], 3)`) and inventory level (`r round(ida_cor["demand", "inventory_level"], 3)`) and weak negative correlations with price (`r round(ida_cor["demand", "price"], 3)`) and competitor pricing (`r round(ida_cor["demand", "competitor_pricing"], 3)`). Price and competitor pricing have a very strong positive correlation of `r round(ida_cor["price", "competitor_pricing"], 3)`, which indicates potential multicollinearity, while the remaining pairwise correlations are weak. Demand, price, competitor pricing and inventory level are right-skewed to varying degrees, and discount takes only a few discrete values.
 
 Overall, the initial data analysis reveals differences in demand across product categories, weak marginal associations between demand and the quantitative predictors, and potential multicollinearity between price and competitor pricing. All demand values are positive, which eliminates concerns regarding zero-demand observations.
