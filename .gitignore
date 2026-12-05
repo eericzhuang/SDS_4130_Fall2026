@@ -13,6 +13,7 @@
 # Rendered output (regenerate with rmarkdown::render)
 output/*
 !output/.gitkeep
+!output/final_report.pdf
 
 # LaTeX intermediates
 *.aux
