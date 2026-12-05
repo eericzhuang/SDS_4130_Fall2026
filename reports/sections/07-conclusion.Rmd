@@ -21,7 +21,8 @@ change = function(var, new, old)   # average change in demand on the original sc
 }
 season = function(s) factor(rep(s, nrow(dat)), levels = levels(dat$seasonality))
 
-rows = list(Promotion = list("promotion", 1, change("promotion", 1, 0)),
+rows = list("Price level (+10)" = list("price", 10, change("price", dat$price + 10, dat$price)),
+            Promotion = list("promotion", 1, change("promotion", 1, 0)),
             Epidemic = list("epidemic", 1, change("epidemic", 1, 0)),
             "Discount (+10)" = list("discount", 10, change("discount", dat$discount + 10, dat$discount)),
             "Spring vs. winter" = list("seasonalitySpring", 1, change("seasonality", season("Spring"), season("Winter"))),
@@ -31,18 +32,19 @@ cut_z = qt(1 - alpha / 2, fit_reweighted$df.residual)
 effects = t(sapply(rows, function(r) sapply(cats, function(k)
 {
   est = r[[2]] * combo(r[[1]], k)
-  paste0(f(est[1], 3), " (", sprintf("%+.1f", r[[3]][k]), ")", ifelse(abs(est[1] / est[2]) < cut_z, "$^\\dagger$", ""))
+  paste0(f(est[1], 3), " (", f(est[2], 3), ") ", sprintf("%+.1f", r[[3]][k]), ifelse(abs(est[1] / est[2]) < cut_z, "$^\\dagger$", ""))
 })))
+gap_se = sqrt(V["price_gap", "price_gap"])
 gap_change = mean(predict(fit_reweighted, mutate(dat, price_gap = price_gap + 10))^2 - fit_reweighted$fitted.values^2)
 ```
 
-Table \ref{tab:final-effects} reports the category-specific effects of the final model, each computed as the main effect plus the corresponding interaction. Holding the price level fixed, a product priced 10 units further above its competitor sells about `r f(abs(gap_change), 1)` fewer units per day (coefficient `r f(b["price_gap"], 4)` on the square-root scale, common to all categories). Promotions raise demand in all categories, by about `r f(rows$Promotion[[3]]["Groceries"], 0)` units for Groceries but only `r f(rows$Promotion[[3]]["Furniture"], 0)` for Furniture, so promotional strategies should be category-specific, while a 10-point larger discount adds at most `r f(max(rows[["Discount (+10)"]][[3]]), 1)` units. An epidemic lowers demand by `r f(-max(rows$Epidemic[[3]][-1]), 0)` to `r f(-min(rows$Epidemic[[3]]), 0)` units in four categories, most strongly for Toys, but has no significant association with Clothing demand. Relative to winter, Groceries demand peaks in summer and Toys demand in spring, whereas Clothing demand is highest in winter, so retailers can time inventory by category.
+Table \ref{tab:final-effects} reports the category-specific effects of the final model, each computed as the main effect plus the corresponding interaction. Holding the price level fixed, a product priced 10 units further above its competitor sells about `r f(abs(gap_change), 1)` fewer units per day (coefficient `r f(b["price_gap"], 4)` on the square-root scale, 95% CI [`r f(b["price_gap"] - cut_z * gap_se, 4)`, `r f(b["price_gap"] + cut_z * gap_se, 4)`], common to all categories). A 10-unit higher price level, with the gap held fixed, goes with `r ifelse(all(rows[[1]][[3]] > 0), "higher", "different")` demand in every category (`r sprintf("%+.1f", min(rows[[1]][[3]]))` to `r sprintf("%+.1f", max(rows[[1]][[3]]))` units), which reflects price tiers rather than the effect of raising a price, as discussed below. Promotions raise demand in all categories, by about `r f(rows$Promotion[[3]]["Groceries"], 0)` units for Groceries but only `r f(rows$Promotion[[3]]["Furniture"], 0)` for Furniture, so promotional strategies should be category-specific, while a 10-point larger discount adds at most `r f(max(rows[["Discount (+10)"]][[3]]), 1)` units. An epidemic lowers demand by `r f(-max(rows$Epidemic[[3]][-1]), 0)` to `r f(-min(rows$Epidemic[[3]]), 0)` units in four categories, most strongly for Toys, but has no significant association with Clothing demand. Relative to winter, Groceries demand peaks in summer and Toys demand in spring, whereas Clothing demand is highest in winter, so retailers can time inventory by category.
 
 ```{r final-effects}
 data.frame(Effect = rownames(effects), effects) |>
   kable(booktabs = TRUE, row.names = FALSE, escape = FALSE, linesep = "", col.names = c("Effect", cats),
-        caption = "Category-specific effects in the final model: square-root-scale coefficient (average change in daily demand); $\\dagger$ not significant at the 5\\% level") |>
-  kable_styling(latex_options = "HOLD_position")
+        caption = "Category-specific effects in the final model: square-root-scale coefficient (standard error) and average change in daily demand in units; a 95\\% confidence interval is the coefficient $\\pm$ 1.96 standard errors; $\\dagger$ not significant at the 5\\% level") |>
+  kable_styling(latex_options = c("hold_position", "scale_down"), font_size = 9)
 ```
 
-Overall, price-gap reparameterization, a square-root transformation, weighted least squares and model selection yield a model with `r fit_reweighted$rank` parameters, an adjusted $R^2$ of `r f(summary(fit_reweighted)$adj.r.squared, 4)` on the square-root scale and approximately constant variance, which provides an interpretable framework for category-specific pricing, promotion and inventory planning. The estimated relationships are, however, associational rather than causal: the data do not record confounders such as store traffic, product quality or local advertising, and prices and promotions may themselves be set in response to expected demand, which is consistent with the positive coefficient on the overall price level. Potential dependence among repeated observations and predictive performance on unseen data warrant further investigation.
+Overall, price-gap reparameterization, a square-root transformation, weighted least squares and model selection yield a model with `r fit_reweighted$rank` parameters, an adjusted $R^2$ of `r f(summary(fit_reweighted)$adj.r.squared, 4)` on the square-root scale (with the re-estimated weights, hence slightly different from Table \ref{tab:final-selection}) and approximately constant variance, which provides an interpretable framework for category-specific pricing, promotion and inventory planning. The estimated relationships are, however, associational rather than causal: the data do not record confounders such as store traffic, product quality or local advertising, and prices and promotions may themselves be set in response to expected demand, which is consistent with the positive coefficient on the overall price level. Future work could add product-level effects, since products within a category still differ, and assess predictive performance on held-out days.

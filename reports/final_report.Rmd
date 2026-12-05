@@ -23,15 +23,16 @@ header-includes:
 knitr::opts_knit$set(root.dir = here::here())
 knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
                       fig.align = "center", fig.width = 6.5, fig.height = 3.2,
-                      out.width = "70%", fig.pos = "H",
+                      out.width = "70%", fig.pos = "!htb",
                       dev = "png", dpi = 200)  # png keeps the PDF small with 76k points
 options(width = 75)  # printed R output fits the PDF text width
-options(knitr.table.format = "latex")  # real LaTeX tables, so HOLD_position keeps them in place
+options(knitr.table.format = "latex")  # real LaTeX tables, so hold_position keeps them near the text
 library(tidyverse)
 library(broom)
 library(car)
 library(lmtest)
 library(GGally)
+library(patchwork)
 library(kableExtra)
 source(here::here("R", "functions.R"))
 theme_set(theme_minimal(base_size = 11))

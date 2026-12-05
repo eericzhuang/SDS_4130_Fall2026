@@ -7,5 +7,5 @@ reg_table <- function(fit, caption = NULL, digits = 3) {
     knitr::kable(booktabs = TRUE, digits = digits, caption = caption,
                  col.names = c("Term", "Estimate", "Std. Error", "t", "p-value",
                                "CI Lower", "CI Upper")) |>
-    kableExtra::kable_styling(latex_options = "HOLD_position")
+    kableExtra::kable_styling(latex_options = "hold_position", font_size = 9)
 }

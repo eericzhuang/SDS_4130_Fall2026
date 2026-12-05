@@ -27,6 +27,9 @@ BP            # Breusch-Pagan
 BF            # Brown-Forsythe across categories
 SW            # Shapiro-Wilk on 5,000 sampled studentized residuals
 skew(fit$residuals)
+summary(ac1)  # lag-1 autocorrelation within store-product series
+summary(ac7)  # lag-7 autocorrelation
+sd_day        # SD of daily mean residuals: observed vs. expected under independence
 ```
 
 High leverage, outliers and influence:
@@ -117,6 +120,11 @@ sd_ratio_final    # residual SD ratio: highest to lowest fifth
 sd_group_final    # residual SD by category x promotion
 SW_final          # Shapiro-Wilk on 5,000 sampled residuals
 skew_final
+sd_other          # residual SD by groupings not used in the weights
+BF_other          # Brown-Forsythe p-values for those groupings
+sd_other_ratio    # largest ratio of residual SDs
+summary(ac1_final)  # lag-1 autocorrelation within series
+summary(ac7_final)  # lag-7 autocorrelation
 ```
 
 High leverage, outliers and influence:
@@ -150,4 +158,5 @@ round(t(sapply(rows, function(r) sapply(cats, function(k) r[[2]] * combo(r[[1]],
 round(t(sapply(rows, function(r) sapply(cats, function(k) r[[2]] * combo(r[[1]], k)[2]))), 4)   # standard errors
 round(t(sapply(rows, function(r) r[[3]])), 1)   # average change in demand (units)
 gap_change   # average change in demand when price_gap increases by 10
+b["price_gap"] + c(-1, 1) * cut_z * gap_se   # 95% CI for the price gap coefficient
 ```

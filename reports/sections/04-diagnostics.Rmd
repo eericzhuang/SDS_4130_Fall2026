@@ -8,15 +8,21 @@ p = length(fit$coefficients)   # number of regression coefficients
 alpha = 0.05
 f = function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
 skew = function(e) mean(((e - mean(e)) / sd(e))^3)
+series = interaction(dat$store_id, dat$product_id, drop = TRUE)   # 100 store-product series
+autocor = function(r, lag)   # lag-k autocorrelation of residuals within each series, ordered by date
+{
+  o = order(series, dat$date)
+  sapply(split(r[o], series[o]), function(x) cor(x[-(1:lag)], x[1:(length(x) - lag)]))
+}
 ```
 
-```{r diag-plots, fig.cap = "Diagnostic plots for the initial full model; the dashed vertical line in the bottom-right panel marks the leverage cutoff $2p/n$", fig.width = 7, fig.height = 5.4, out.width = "88%"}
+```{r diag-plots, fig.cap = "Diagnostic plots for the initial full model; the dashed vertical line in the bottom-right panel marks the leverage cutoff $2p/n$", fig.width = 7, fig.height = 5.4, out.width = "72%"}
 par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
 plot(fit, which = c(1, 2, 3, 5), pch = 16, cex = 0.3, col = rgb(0, 0, 0, 0.2))
 abline(v = 2 * p / n, lty = 2, lwd = 2)
 ```
 
-### Constant Variance and Normality
+### Constant Variance, Normality and Independence
 
 ```{r diag-tests}
 quintile = cut(fit$fitted.values, quantile(fit$fitted.values, 0:5 / 5), include.lowest = TRUE)
@@ -30,6 +36,10 @@ aux = lm(abs(residuals - Rmed) ~ category, dat)       # Brown-Forsythe test acro
 BF = anova(aux)
 set.seed(4130)
 SW = shapiro.test(sample(rstandard(fit), 5000))       # shapiro.test allows at most 5000 values
+ac1 = autocor(rstandard(fit), 1)
+ac7 = autocor(rstandard(fit), 7)
+sd_day = c(observed = sd(tapply(rstandard(fit), dat$date, mean)),   # SD of daily mean residuals
+           independent = sd(rstandard(fit)) / sqrt(nlevels(series)))
 
 data.frame(Test = c("Breusch-Pagan", "Brown-Forsythe (by category)", "Shapiro-Wilk (5,000 residuals)"),
            Statistic = c(BP$statistic, BF$`F value`[1], SW$statistic),
@@ -37,11 +47,12 @@ data.frame(Test = c("Breusch-Pagan", "Brown-Forsythe (by category)", "Shapiro-Wi
            p.value = format.pval(c(BP$p.value, BF$`Pr(>F)`[1], SW$p.value), eps = 0.001)) |>
   kable(booktabs = TRUE, digits = 3, row.names = FALSE,
         caption = "Tests of constant variance and normality for the initial full model") |>
-  kable_styling(latex_options = "HOLD_position")
+  kable_styling(latex_options = "hold_position")
 ```
 
-- **Constant variance (3a).** The residuals vs. fitted and scale-location plots show a clear funnel instead of a horizontal band. The residual standard deviation grows from `r f(sd_fitted[1])` in the lowest fifth of fitted values to `r f(sd_fitted[5])` in the highest, as is typical of count data whose variance increases with the mean. It also differs across categories, from `r f(sd_category["Furniture"])` for Furniture to `r f(sd_category["Clothing"])` for Clothing. The Breusch-Pagan and Brown-Forsythe tests both reject constant variance.
-- **Normality (3b).** The normal Q-Q plot of the studentized residuals follows the reference line in the center, but the upper tail bends above it, so the errors are right-skewed (residual skewness `r f(skew(fit$residuals))`), in line with the right-skewed demand distribution. The Shapiro-Wilk test rejects normality, although $W = `r f(SW$statistic, 3)`$ is close to 1, so the departure is moderate. With this many observations, the coefficient estimates remain approximately normal, so the non-constant variance, which makes the OLS standard errors unreliable, is the more serious problem.
+- **Constant variance (3a).** The residuals vs. fitted and scale-location plots show a clear funnel instead of a horizontal band. The residual standard deviation grows from `r f(sd_fitted[1])` in the lowest fifth of fitted values to `r f(sd_fitted[5])` in the highest, as is typical of count data whose variance increases with the mean. It also differs across categories, from `r f(sd_category["Furniture"])` for Furniture to `r f(sd_category["Clothing"])` for Clothing. Two tests confirm this. The Breusch-Pagan test regresses the squared residuals on the `r p - 1` predictors and compares $nR^2$ of this auxiliary regression with a $\chi^2_{`r p - 1`}$ distribution; we use the studentized (Koenker) version, which does not require normal errors. The Brown-Forsythe test is a one-way ANOVA $F$-test on the absolute deviations of the residuals from their category medians; using medians makes it robust to the skewness described below. Both tests assume independent errors (checked below), and with `r format(n, big.mark = ",")` observations and at least `r format(min(table(dat$category)), big.mark = ",")` per category their large-sample reference distributions are accurate. Both reject constant variance.
+- **Normality (3b).** The normal Q-Q plot of the studentized residuals follows the reference line in the center, but the upper tail bends above it, so the errors are right-skewed (residual skewness `r f(skew(fit$residuals))`), in line with the right-skewed demand distribution. Because `shapiro.test` accepts at most 5,000 values, we apply the Shapiro-Wilk test to a random sample of 5,000 studentized residuals. It rejects normality, although $W = `r f(SW$statistic, 3)`$ is close to 1, so the departure is moderate. With this many observations, the coefficient estimates remain approximately normal, so the non-constant variance, which makes the OLS standard errors unreliable, is the more serious problem.
+- **Independence.** The data consist of `r nlevels(series)` store-product series observed on `r length(unique(dat$date))` consecutive days, so errors could be correlated from one day to the next within a series, or across series on the same day. Within each series, the lag-1 autocorrelation of the studentized residuals has median `r f(median(ac1))` (range `r f(min(ac1))` to `r f(max(ac1))`), and the lag-7 autocorrelation has median `r f(median(ac7))`, so there is mild day-to-day dependence. Across series, the daily averages of the residuals have standard deviation `r f(sd_day[1], 3)`, close to the `r f(sd_day[2], 3)` expected under independence, so there are no shared daily shocks.
 
 ### High-Leverage Observations, Outliers and Influential Observations
 
@@ -58,4 +69,4 @@ out = abs(t) > cut_t
 - **Outliers (3d).** Since we ask whether any of the $n$ responses is outlying, we compare the R-student residuals with the Bonferroni critical value $t_{\alpha/(2n),\,n-p-1} = `r f(cut_t)`$. The largest $|t_i|$ is `r f(max(abs(t)))`, and `r sum(out)` observations exceed the cutoff. All have positive residuals and demand between `r min(dat$demand[out])` and `r max(dat$demand[out])` units, and `r sum(dat$promotion[out])` of them occurred during a promotion. These are plausible high-demand days rather than recording errors, so we keep them.
 - **Influential observations (3e).** The largest Cook's distance is `r f(max(D), 5)`, far below the rule-of-thumb values of 0.5 and 1, and all points lie well inside the $D = 0.5$ contour of the residuals vs. leverage plot, so no observation is influential.
 
-In summary, the main inadequacies of the initial model are an error variance that increases with the mean and differs across product categories, and moderate right skewness. Leverage, outliers and influence are not a concern. The next section addresses the inadequacies with a response transformation and weighted least squares.
+In summary, the main inadequacies of the initial model are an error variance that increases with the mean and differs across product categories, and moderate right skewness; the mild autocorrelation is revisited for the selected model. Leverage, outliers and influence are not a concern. The next section addresses the inadequacies with a response transformation and weighted least squares.

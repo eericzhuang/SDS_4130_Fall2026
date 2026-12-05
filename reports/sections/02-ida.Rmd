@@ -21,32 +21,61 @@ n_nonpos <- sum(dat$demand <= 0)
 
 Before fitting the initial multiple linear regression model, we explore the structure of the dataset. Each observation represents a particular product at a particular retail store on a given day. The cleaned dataset contains `r format(nrow(dat), big.mark = ",")` observations across `r nlevels(dat$store_id)` retail stores and `r nlevels(dat$product_id)` distinct products, covering `r gsub(" 0", " ", format(min(dat$date), "%B %d, %Y"))` to `r gsub(" 0", " ", format(max(dat$date), "%B %d, %Y"))`, and each store-product-day combination appears exactly once (`r n_dup` duplicates).
 
-The dataset contains 16 variables: nine numeric variables, six categorical variables (store, product, category, region, weather condition and seasonality), and one date variable. Although promotion and epidemic are stored as numeric variables, both are binary indicators taking values 0 or 1; `r round(100 * mean(dat$promotion))`% of the observations are promoted and `r round(100 * mean(dat$epidemic))`% occur during an epidemic.
+The dataset contains 16 variables, described in Table \ref{tab:ida-variables}. Promotion and epidemic are binary indicators, seasonality is determined by the month, and each store belongs to a single region.
 
-```{r ida-summary}
-dat |>
-  select(where(is.numeric)) |>
-  pivot_longer(everything(), names_to = "Variable") |>
-  group_by(Variable) |>
-  summarise(Mean = mean(value), SD = sd(value), Min = min(value), Max = max(value)) |>
-  kable(booktabs = TRUE, digits = 2, caption = "Summary statistics of the numeric variables") |>
-  kable_styling(latex_options = "HOLD_position")
+```{r ida-variables}
+num = function(x) sprintf("mean %.1f, SD %.1f, range %s to %s", mean(x), sd(x), format(round(min(x))), format(round(max(x))))
+data.frame(Variable = c("demand", "price", "competitor_pricing", "discount", "promotion", "epidemic", "category",
+                        "region", "seasonality", "weather_condition", "inventory_level", "units_sold", "units_ordered",
+                        "date, store_id, product_id"),
+           Description = c("Estimated daily demand (units); the response",
+                           "Selling price of the product",
+                           "Price of the product at a competitor",
+                           "Discount offered (percent)",
+                           "1 if the product is promoted that day",
+                           "1 if the day is in an epidemic period",
+                           "Product category",
+                           "Region of the store",
+                           "Season (winter is December to February)",
+                           "Weather on that day",
+                           "Stock on hand (not used as a predictor)",
+                           "Units sold (not used as a predictor)",
+                           "Units ordered (not used as a predictor)",
+                           "Day, store and product identifiers"),
+           Summary = c(num(dat$demand), num(dat$price), num(dat$competitor_pricing),
+                       sprintf("0, 5, 10, 15, 20 or 25; mean %.1f", mean(dat$discount)),
+                       sprintf("%.0f%% of observations", 100 * mean(dat$promotion)),
+                       sprintf("%.0f%% of observations", 100 * mean(dat$epidemic)),
+                       paste(levels(dat$category), collapse = ", "), paste(levels(dat$region), collapse = ", "),
+                       paste(levels(dat$seasonality), collapse = ", "), paste(levels(dat$weather_condition), collapse = ", "),
+                       num(dat$inventory_level), num(dat$units_sold), num(dat$units_ordered),
+                       sprintf("%d days, %d stores, %d products", length(unique(dat$date)), nlevels(dat$store_id),
+                               nlevels(dat$product_id)))) |>
+  kable(booktabs = TRUE, linesep = "", caption = "Variables in the dataset") |>
+  kable_styling(latex_options = "hold_position", font_size = 9) |>
+  column_spec(1, width = "3.9cm") |>
+  column_spec(2, width = "5.9cm") |>
+  column_spec(3, width = "6.2cm")
 ```
 
-Daily product demand has a mean of `r round(mean(dat$demand), 2)` units and a standard deviation of `r round(sd(dat$demand), 2)` units, with observed values ranging from `r min(dat$demand)` to `r max(dat$demand)` units. There are `r n_na` missing and `r n_nonpos` zero or negative demand values, so zero-demand observations are not a concern in this dataset. Inventory level and units ordered exhibit substantial variability, and the standard deviation of units ordered exceeds its mean. Product prices and competitor prices have similar means and standard deviations, and discounts range from 0 to 25 with an average of `r round(mean(dat$discount), 2)`.
+There are `r n_na` missing and `r n_nonpos` zero or negative demand values, so zero-demand observations are not a concern in this dataset. Demand is recorded separately from units sold and is not bounded by it (units sold exceeds demand on `r round(100 * mean(dat$units_sold > dat$demand))`% of the store-product days), so we treat it as the dataset's estimate of how many units customers want rather than as realized sales. Product prices and competitor prices have similar means and standard deviations.
 
-```{r ida-boxplots, fig.cap = "Boxplots of demand by product category"}
+```{r ida-boxplots, fig.cap = "Histogram of daily demand (left) and boxplots of demand by product category (right)", fig.width = 8, fig.height = 3, out.width = "100%"}
 cat_stats <- dat |>
   group_by(category) |>
   summarise(n = n(), Mean = mean(demand), Median = median(demand), SD = sd(demand))
 
-ggplot(dat, aes(x = category, y = demand, fill = category)) +
+p_hist <- ggplot(dat, aes(x = demand)) +
+  geom_histogram(binwidth = 10, boundary = 0, fill = "grey60", color = "white") +
+  labs(x = "Demand", y = "Count")
+p_box <- ggplot(dat, aes(x = category, y = demand, fill = category)) +
   geom_boxplot(outlier.size = 0.3) +
   labs(x = "Product Category", y = "Demand") +
   theme(legend.position = "none")
+p_hist + p_box + plot_layout(widths = c(1, 1.4))
 ```
 
-The demand distributions are right-skewed in all five categories, with most observations below 200 units and long upper tails containing many high outlying values. Groceries has the highest mean and median demand (`r round(cat_stats$Mean[cat_stats$category == "Groceries"], 2)` and `r cat_stats$Median[cat_stats$category == "Groceries"]` units) and the highest variability (SD `r round(cat_stats$SD[cat_stats$category == "Groceries"], 2)`), followed by Clothing (mean `r round(cat_stats$Mean[cat_stats$category == "Clothing"], 2)`). Furniture has the lowest mean and median (`r round(cat_stats$Mean[cat_stats$category == "Furniture"], 2)` and `r cat_stats$Median[cat_stats$category == "Furniture"]`) and the least variability (SD `r round(cat_stats$SD[cat_stats$category == "Furniture"], 2)`). The categories are also unbalanced, with `r format(max(cat_stats$n), big.mark = ",")` observations for Groceries but only `r format(min(cat_stats$n), big.mark = ",")` for Electronics. These differences in both center and spread suggest that product category is an important predictor and motivate checking whether the error variance differs across categories.
+The histogram shows that demand is unimodal and right-skewed (skewness `r round(mean(((dat$demand - mean(dat$demand)) / sd(dat$demand))^3), 2)`, median `r median(dat$demand)` below the mean `r round(mean(dat$demand), 2)`), with a long upper tail, which suggests that a transformation of the response may be useful. The demand distributions are also right-skewed in all five categories, with most observations below 200 units and long upper tails containing many high outlying values. Groceries has the highest mean and median demand (`r round(cat_stats$Mean[cat_stats$category == "Groceries"], 2)` and `r cat_stats$Median[cat_stats$category == "Groceries"]` units) and the highest variability (SD `r round(cat_stats$SD[cat_stats$category == "Groceries"], 2)`), followed by Clothing (mean `r round(cat_stats$Mean[cat_stats$category == "Clothing"], 2)`). Furniture has the lowest mean and median (`r round(cat_stats$Mean[cat_stats$category == "Furniture"], 2)` and `r cat_stats$Median[cat_stats$category == "Furniture"]`) and the least variability (SD `r round(cat_stats$SD[cat_stats$category == "Furniture"], 2)`). The categories are also unbalanced, with `r format(max(cat_stats$n), big.mark = ",")` observations for Groceries but only `r format(min(cat_stats$n), big.mark = ",")` for Electronics. These differences in both center and spread suggest that product category is an important predictor and motivate checking whether the error variance differs across categories.
 
 ```{r ida-pairs}
 set.seed(4130)

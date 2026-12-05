@@ -58,7 +58,7 @@ selection_table |>
   kable(booktabs = TRUE, digits = c(0, 0, 0, 1, 1, 4), row.names = FALSE, escape = FALSE, linesep = "",
         col.names = c("Model", "Interactions", "Parameters", "AIC", "BIC", "Adjusted $R^2$"),
         caption = "Comparison of candidate WLS models") |>
-  kable_styling(latex_options = "HOLD_position")
+  kable_styling(latex_options = "hold_position")
 ```
 
 We then run backward and forward selection over the interaction terms by AIC and by BIC, keeping all main effects to preserve hierarchy; BIC penalizes each parameter by $\log n \approx `r f(k_bic, 1)`$ instead of 2 and therefore favors smaller models. Both AIC procedures retain all `r n_int(fit_int_backward)` interactions. Backward BIC removes the category interactions with price gap and weather condition, reducing the number of parameters from `r fit_interaction$rank` to `r fit_final$rank` while adjusted $R^2$ falls only from `r f(summary(fit_interaction)$adj.r.squared, 4)` to `r f(summary(fit_final)$adj.r.squared, 4)`, and forward BIC stops at `r n_int(fit_bic_forward)` interactions with a higher BIC. We select the backward BIC model, which has the lowest BIC:
@@ -111,6 +111,17 @@ sd_ratio_final = sd_fitted_final[5] / sd_fitted_final[1]
 group_final = interaction(dat$category, dat$promotion)
 sd_group_final = tapply(res_final, group_final, sd)
 BF_final = anova(lm(abs(res_final - ave(res_final, group_final, FUN = median)) ~ group_final))
+other_groups = c("weather_condition", "seasonality", "region", "epidemic")   # groupings not used by the weights
+sd_other = lapply(other_groups, function(v) tapply(res_final, dat[[v]], sd))
+names(sd_other) = other_groups
+BF_other = sapply(other_groups, function(v)
+{
+  g = factor(dat[[v]])
+  anova(lm(abs(res_final - ave(res_final, g, FUN = median)) ~ g))$"Pr(>F)"[1]
+})
+sd_other_ratio = max(sapply(sd_other, function(s) max(s) / min(s)))
+ac1_final = autocor(res_final, 1)
+ac7_final = autocor(res_final, 7)
 
 set.seed(4130)
 SW_final = shapiro.test(sample(res_final, 5000))
@@ -129,6 +140,7 @@ plot(fit_reweighted, which = c(1, 2, 5), pch = 16, cex = 0.3, col = rgb(0, 0, 0,
 abline(v = lev_cut_final, lty = 2, lwd = 2)
 ```
 
-- **Constant variance.** The residuals form a horizontal band around zero. The standardized residual standard deviations range from `r f(min(sd_group_final))` to `r f(max(sd_group_final))` across the category-promotion groups, the ratio between the highest and lowest fifths of fitted values is `r f(sd_ratio_final)`, and the Brown-Forsythe test no longer rejects equal variance ($F = `r f(BF_final$"F value"[1])`$, p-value `r f(BF_final$"Pr(>F)"[1], 3)`).
-- **Normality.** The lower tail of the Q-Q plot bends below the reference line (residual skewness `r f(skew_final)`), so the model overpredicts some low-demand days. The Shapiro-Wilk test rejects normality, but $W = `r f(SW_final$statistic, 3)`$ is close to 1, so the departure is mild.
+- **Constant variance.** The residuals form a horizontal band around zero. The standardized residual standard deviations range from `r f(min(sd_group_final))` to `r f(max(sd_group_final))` across the category-promotion groups, the ratio between the highest and lowest fifths of fitted values is `r f(sd_ratio_final)`, and the Brown-Forsythe test across these groups no longer rejects equal variance ($F = `r f(BF_final$"F value"[1])`$, p-value `r f(BF_final$"Pr(>F)"[1], 3)`). Because the weights were estimated from the same groups, this test is not independent evidence, so we also compare groups that the weights do not use: the residual standard deviations range from `r f(min(sd_other$weather_condition))` to `r f(max(sd_other$weather_condition))` across weather conditions, `r f(min(sd_other$seasonality))` to `r f(max(sd_other$seasonality))` across seasons and `r f(min(sd_other$region))` to `r f(max(sd_other$region))` across regions, and are `r f(sd_other$epidemic[1])` and `r f(sd_other$epidemic[2])` without and with an epidemic. With $n = `r format(n_final, big.mark = ",")`$ the Brown-Forsythe test detects these differences (all p-values `r ifelse(max(BF_other) < 0.001, "below 0.001", paste("at most", f(max(BF_other), 3)))`), but the largest is only `r f(100 * (sd_other_ratio - 1), 0)`% in standard deviation, so the error variance is approximately constant.
+- **Normality.** The lower tail of the Q-Q plot bends below the reference line (residual skewness `r f(skew_final)`), so the model overpredicts some low-demand days. The Shapiro-Wilk test (5,000 sampled residuals) rejects normality, but $W = `r f(SW_final$statistic, 3)`$ is close to 1, so the departure is mild.
+- **Independence.** The within-series lag-1 autocorrelation of the residuals has median `r f(median(ac1_final))` (range `r f(min(ac1_final))` to `r f(max(ac1_final))`), down from `r f(median(ac1))` in the initial model, and the lag-7 autocorrelation has median `r f(median(ac7_final))`. This suggests that much of the earlier dependence came from the misspecified mean, such as seasonal patterns that differ across categories. An autocorrelation of this size changes the standard errors by only a few percent, so we treat the errors as independent.
 - **Leverage, outliers and influence.** With `r p_final` parameters and unequal weights, `r format(sum(lev_final), big.mark = ",")` observations (`r f(100 * mean(lev_final))`%) exceed the leverage cutoff $2p/n = `r f(lev_cut_final, 5)`$, and `r sum(out_final)` R-student residuals exceed the Bonferroni cutoff `r f(t_cut_final)`; `r ifelse(all(t_final[out_final] < 0), "all of them are negative", "most of them are negative")`, in line with the longer lower tail. The largest Cook's distance is `r f(max(D_final), 5)`, far below 0.5, so no observation is influential.

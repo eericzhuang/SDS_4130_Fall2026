@@ -78,7 +78,7 @@ data.frame(Diagnostic = c("Residual SD ratio (top / bottom fifth of fitted value
            SquareRoot = diagnose(fit_sqrt, dat$category)) |>
   kable(booktabs = TRUE, digits = 3, row.names = FALSE, col.names = c("Diagnostic", "Initial", "Square root"),
         caption = "Diagnostics before and after the square-root transformation") |>
-  kable_styling(latex_options = "HOLD_position")
+  kable_styling(latex_options = "hold_position")
 ```
 
 All demand values are at least `r min(Y)`, so the Box-Cox transformation uses every observation and no data are excluded. The profile log-likelihood is maximized at $\hat\lambda = `r lambda_hat`$ with 95% confidence interval $[`r CI[1]`, `r CI[2]`]$. The interval is extremely narrow because of the sample size, so it excludes the convenient value $\lambda = 0.5$, even though the log-likelihood at 0.5 is only `r f(max(loglik) - loglik[lambda == 0.5], 1)` lower, a relative difference of `r f(100 * (max(loglik) - loglik[lambda == 0.5]) / abs(max(loglik)), 3)`%. We therefore use the square-root transformation, which is easy to interpret and is the standard variance-stabilizing transformation for count data whose variance grows with the mean.
@@ -92,7 +92,7 @@ The coefficients are now on the square-root scale; we return to the original sca
 
 ### Weighted Least Squares
 
-The remaining heteroscedasticity is linked to product category and promotion, consistent with the observation that demand behaves differently across categories. We therefore model the error variance as a function of these two factors, $\log \sigma_i^2 = \gamma_0 + \text{category}_i \times \text{promotion}_i$, and estimate the weights $w_i = 1/\hat\sigma_i^2$ by iteratively reweighted least squares.
+The remaining heteroscedasticity is linked to product category (Table \ref{tab:remedy-compare}) and promotion (Table \ref{tab:remedy-wls}). We therefore let each of the ten category-promotion groups $g$ have its own error variance, $\operatorname{Var}(\varepsilon_i) = \sigma^2_{g(i)}$, and estimate the weights $w_i = 1/\hat\sigma^2_{g(i)}$ by iteratively reweighted least squares (IRLS). Starting from the unweighted square-root model, each iteration (1) regresses $\log e_i^2$ on category, promotion and their interaction, which has one parameter per group and so estimates each group's log variance; (2) sets $w_i = \exp(-\text{fitted value}_i)$, one over the estimated variance, where modeling the log keeps every variance positive; and (3) refits the WLS model with these weights to obtain new residuals. Because the weights depend on the residuals and the residuals on the weights, we repeat these steps until the weights change by less than $10^{-10}$ (relative $L_1$ distance). The expected value of $\log e_i^2$ differs from $\log\sigma^2_{g(i)}$ by a constant, which multiplies all weights by the same factor and does not affect the WLS estimates.
 
 ```{r remedy-wls}
 w = rep(1, n)
@@ -123,7 +123,7 @@ data.frame(Category = rownames(sd_ols), sd_ols, sd_wls) |>
         col.names = c("Category", "No promotion", "Promotion", "No promotion", "Promotion"),
         caption = "Residual standard deviation by category and promotion: unweighted residuals of the square-root OLS model and standardized residuals of the WLS model") |>
   add_header_above(c(" " = 1, "OLS residuals" = 2, "WLS standardized residuals" = 2)) |>
-  kable_styling(latex_options = "HOLD_position")
+  kable_styling(latex_options = "hold_position")
 ```
 
 ```{r remedy-wls-coef}
