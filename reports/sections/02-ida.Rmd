@@ -17,11 +17,14 @@ n_dup <- dat |>
   nrow()
 n_na <- sum(is.na(dat$demand))
 n_nonpos <- sum(dat$demand <= 0)
+epi_day = tapply(dat$epidemic, dat$date, mean)   # one value per day, shared by all stores
+epi_runs = rle(as.vector(epi_day))
+epi_len = epi_runs$lengths[epi_runs$values == 1]   # lengths of the epidemic periods (days)
 ```
 
 Before fitting the initial multiple linear regression model, we explore the structure of the dataset. Each observation represents a particular product at a particular retail store on a given day. The cleaned dataset contains `r format(nrow(dat), big.mark = ",")` observations across `r nlevels(dat$store_id)` retail stores and `r nlevels(dat$product_id)` distinct products, covering `r gsub(" 0", " ", format(min(dat$date), "%B %d, %Y"))` to `r gsub(" 0", " ", format(max(dat$date), "%B %d, %Y"))`, and each store-product-day combination appears exactly once (`r n_dup` duplicates).
 
-The dataset contains 16 variables, described in Table \ref{tab:ida-variables}. Promotion and epidemic are binary indicators, seasonality is determined by the month, and each store belongs to a single region.
+The dataset contains 16 variables, described in Table \ref{tab:ida-variables}. Promotion and epidemic are binary indicators, seasonality is determined by the month, and each store belongs to a single region. The dataset does not say which outbreak the epidemic indicator refers to. It is a day-level flag shared by all stores and regions that marks `r length(epi_len)` periods of `r min(epi_len)` to `r max(epi_len)` consecutive days (`r round(100 * mean(epi_day))`% of days), so we interpret it as a generic epidemic-related disruption rather than a specific disease.
 
 ```{r ida-variables}
 num = function(x) sprintf("mean %.1f, SD %.1f, range %s to %s", mean(x), sd(x), format(round(min(x))), format(round(max(x))))
@@ -33,7 +36,7 @@ data.frame(Variable = c("demand", "price", "competitor_pricing", "discount", "pr
                            "Price of the product at a competitor",
                            "Discount offered (percent)",
                            "1 if the product is promoted that day",
-                           "1 if the day is in an epidemic period",
+                           "1 if the day is in one of the epidemic periods",
                            "Product category",
                            "Region of the store",
                            "Season (winter is December to February)",
@@ -58,7 +61,7 @@ data.frame(Variable = c("demand", "price", "competitor_pricing", "discount", "pr
   column_spec(3, width = "6.2cm")
 ```
 
-There are `r n_na` missing and `r n_nonpos` zero or negative demand values, so zero-demand observations are not a concern in this dataset. Demand is recorded separately from units sold and is not bounded by it (units sold exceeds demand on `r round(100 * mean(dat$units_sold > dat$demand))`% of the store-product days), so we treat it as the dataset's estimate of how many units customers want rather than as realized sales. Product prices and competitor prices have similar means and standard deviations.
+There are `r n_na` missing and `r n_nonpos` zero or negative demand values, so zero-demand observations are not a concern in this dataset. The data source does not document whether demand was observed or predicted. It is recorded separately from units sold and is not bounded by it (units sold exceeds demand on `r round(100 * mean(dat$units_sold > dat$demand))`% of the store-product days), so we treat it as the dataset's estimate of how many units customers want rather than as realized sales. We model the level of daily demand rather than its day-to-day change, because inventory decisions depend on how many units are needed each day; the repeated observations of each store-product series are examined with a mixed model in Section 3.
 
 ```{r ida-boxplots, fig.cap = "Histogram of daily demand (left) and boxplots of demand by product category (right)", fig.width = 8, fig.height = 3, out.width = "100%"}
 cat_stats <- dat |>

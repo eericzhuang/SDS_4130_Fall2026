@@ -6,6 +6,8 @@ This appendix shows the R output behind the tables and numbers quoted in the mai
 
 ```{r out-ida, echo = TRUE}
 c(duplicates = n_dup, missing = n_na, nonpositive = n_nonpos)
+epi_len           # lengths of the epidemic periods (days)
+mean(epi_day)     # share of days in an epidemic period
 cat_stats
 round(ida_cor, 3)
 ```
@@ -157,6 +159,17 @@ Category-specific effects in the final model:
 round(t(sapply(rows, function(r) sapply(cats, function(k) r[[2]] * combo(r[[1]], k)[1]))), 4)   # coefficients
 round(t(sapply(rows, function(r) sapply(cats, function(k) r[[2]] * combo(r[[1]], k)[2]))), 4)   # standard errors
 round(t(sapply(rows, function(r) r[[3]])), 1)   # average change in demand (units)
+round(t(sapply(rows, function(r) attr(r[[3]], "se"))), 2)   # delta-method standard errors (units)
 gap_change   # average change in demand when price_gap increases by 10
 b["price_gap"] + c(-1, 1) * cut_z * gap_se   # 95% CI for the price gap coefficient
+```
+
+Mixed model with a random intercept for each store-product series:
+
+```{r out-mixed, echo = TRUE}
+VarCorr(fit_lmm_np)   # without the price terms
+c(sd_u = sd_u, sd_e = sd_e, icc = icc)
+round(lmm_compare, 3)   # category-specific coefficients: WLS, mixed model, mixed model without price
+c(r_within = r_within, r_between = r_between)
+price_low   # how much lower prices are on promotion and epidemic days, within series
 ```

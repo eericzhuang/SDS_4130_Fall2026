@@ -16,7 +16,7 @@ autocor = function(r, lag)   # lag-k autocorrelation of residuals within each se
 }
 ```
 
-```{r diag-plots, fig.cap = "Diagnostic plots for the initial full model; the dashed vertical line in the bottom-right panel marks the leverage cutoff $2p/n$", fig.width = 7, fig.height = 5.4, out.width = "72%"}
+```{r diag-plots, fig.cap = "Diagnostic plots for the initial full model; the dashed vertical line in the bottom-right panel marks the leverage cutoff $2p/n$", fig.width = 7, fig.height = 5.4, out.width = "68%"}
 par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
 plot(fit, which = c(1, 2, 3, 5), pch = 16, cex = 0.3, col = rgb(0, 0, 0, 0.2))
 abline(v = 2 * p / n, lty = 2, lwd = 2)
